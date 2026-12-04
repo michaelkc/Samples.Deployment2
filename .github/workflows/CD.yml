@@ -1,30 +1,81 @@
 name: CD
-on: [deployment, workflow_dispatch]
-jobs:
 
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        type: choice
+        options: [dev, devtest, si, prod]
+
+permissions:
+  deployments: write
+
+jobs:
   CD:
-    env:
-      DEPLOY_ID: ${{ github.event.deployment.id }}
-      DEPLOY_TOKEN: ${{ github.token }}
-      DEPLOY_TARGET_ENV:  ${{ github.event.deployment.environment }}
     runs-on: ubuntu-latest
-    permissions: 
-      deployments: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET_ENVIRONMENT: ${{ inputs.environment || github.event.deployment.environment }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
     steps:
+      - name: Resolve deployment
+        id: deployment
+        env:
+          EVENT_DEPLOYMENT_ID: ${{ github.event.deployment.id }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" == "deployment" ]]; then
+            id="$EVENT_DEPLOYMENT_ID"
+          else
+            case "$TARGET_ENVIRONMENT" in
+              dev|devtest|si|prod) ;;
+              *) echo "Unsupported deployment environment" >&2; exit 1 ;;
+            esac
+
+            id=$(jq -cn \
+              --arg ref "$GITHUB_SHA" \
+              --arg environment "$TARGET_ENVIRONMENT" \
+              '{ref: $ref, environment: $environment, auto_merge: false,
+                required_contexts: [], production_environment: ($environment == "prod")}' |
+              gh api --method POST "repos/$GITHUB_REPOSITORY/deployments" \
+                --input - --jq '.id')
+          fi
+
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Mark deployment in progress
+        env:
+          DEPLOYMENT_ID: ${{ steps.deployment.outputs.id }}
+        run: |
+          gh api --method POST \
+            "repos/$GITHUB_REPOSITORY/deployments/$DEPLOYMENT_ID/statuses" \
+            -f state=in_progress -f log_url="$RUN_URL" >/dev/null
 
       - name: Simulate a deployment
+        env:
+          DEPLOYMENT_SHA: ${{ github.event.deployment.sha || github.sha }}
         run: |
-          echo "Doing a fake deployment of ref ${{ github.event.deployment.ref }} / sha ${{ github.event.deployment.sha }} to ${{ github.event.deployment.environment }}"
-          echo "TODO test"
-          echo "TODO build"
-          echo "TODO deploy"
+          printf 'Simulating deployment of %s to %s\n' \
+            "$DEPLOYMENT_SHA" "$TARGET_ENVIRONMENT"
 
-      - name: Deployment success
-        if: success()
+      - name: Record deployment result
+        if: ${{ always() && steps.deployment.outputs.id != '' }}
+        env:
+          DEPLOYMENT_ID: ${{ steps.deployment.outputs.id }}
+          RESULT: ${{ job.status }}
         run: |
-          curl -X POST -H "Authorization: token ${DEPLOY_TOKEN}" -H "Accept: application/vnd.github.flash-preview+json" -H "Content-Type: application/json" https://api.github.com/repos/${GITHUB_REPOSITORY}/deployments/${DEPLOY_ID}/statuses --data '{"environment": "${{ github.event.deployment.environment }}", "state": "success"}'
+          case "$RESULT" in
+            success) state=success ;;
+            cancelled) state=error ;;
+            *) state=failure ;;
+          esac
 
-      - name: Deployment failure
-        if: failure()
-        run: |
-          curl -X POST -H "Authorization: token ${DEPLOY_TOKEN}" -H "Accept: application/vnd.github.flash-preview+json" -H "Content-Type: application/json" https://api.github.com/repos/${GITHUB_REPOSITORY}/deployments/${DEPLOY_ID}/statuses --data '{"environment": "${{ github.event.deployment.environment }}", "state": "failure"}'
+          gh api --method POST \
+            "repos/$GITHUB_REPOSITORY/deployments/$DEPLOYMENT_ID/statuses" \
+            -f state="$state" -f log_url="$RUN_URL" \
+            -F auto_inactive=false >/dev/null
