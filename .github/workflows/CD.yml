@@ -24,4 +24,5 @@ jobs:
         run: |
           echo 'Synthetic deployment started; no infrastructure will be changed.'
           sleep 20
-          echo 'Synthetic deployment finished.'
+          echo 'Intentional local acceptance failure; no infrastructure was changed.'
+          exit 1
