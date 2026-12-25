@@ -3,7 +3,7 @@ name: Synthetic CD
 on:
   workflow_dispatch:
     inputs:
-      environment:
+      target:
         description: GitHub deployment environment
         type: choice
         required: true
@@ -18,7 +18,7 @@ permissions: {}
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
+    environment: ${{ inputs.target }}
     steps:
       - name: Simulate deployment
         run: |
