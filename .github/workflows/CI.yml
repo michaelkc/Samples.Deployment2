@@ -1,0 +1,17 @@
+name: Synthetic CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Simulate build and tests
+        run: echo 'Synthetic build and tests passed; nothing was built.'

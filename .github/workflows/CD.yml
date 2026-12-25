@@ -1,0 +1,27 @@
+name: Synthetic CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: GitHub deployment environment
+        type: choice
+        required: true
+        options:
+          - dev
+          - devtest
+          - si
+          - prod
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Simulate deployment
+        run: |
+          echo 'Synthetic deployment started; no infrastructure will be changed.'
+          sleep 20
+          echo 'Synthetic deployment finished.'
