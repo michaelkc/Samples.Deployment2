@@ -16,33 +16,12 @@ on:
 permissions: {}
 
 jobs:
-  # Prax soak3 synthetic fixture
-  gate:
-    runs-on: ubuntu-latest
-    timeout-minutes: 4
-    steps:
-      - name: Synthetic pre-deployment gate
-        env:
-          TARGET: ${{ inputs.environment }}
-        run: |
-          case "$TARGET" in
-            devtest) sleep 20; exit 37 ;;
-            prod) sleep 75 ;;
-          esac
   deploy:
-    needs: gate
-    timeout-minutes: 16
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     steps:
       - name: Simulate deployment
-        env:
-          TARGET: ${{ inputs.environment }}
         run: |
           echo 'Synthetic deployment started; no infrastructure will be changed.'
-          case "$TARGET" in
-            si) sleep 22; exit 41 ;;
-            prod) sleep 240 ;;
-            dev) sleep 20 ;;
-          esac
+          sleep 20
           echo 'Synthetic deployment finished.'
