@@ -23,5 +23,5 @@ jobs:
       - name: Simulate deployment
         run: |
           echo 'Synthetic deployment started; no infrastructure will be changed.'
-          sleep 20
+          sleep 600
           echo 'Synthetic deployment finished.'
