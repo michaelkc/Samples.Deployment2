@@ -18,12 +18,10 @@ permissions: {}
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     environment: ${{ inputs.environment }}
     steps:
       - name: Simulate deployment
         run: |
           echo 'Synthetic deployment started; no infrastructure will be changed.'
-          sleep 28
-          exit 41
+          sleep 20
           echo 'Synthetic deployment finished.'
