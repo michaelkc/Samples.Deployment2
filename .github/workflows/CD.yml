@@ -16,12 +16,20 @@ on:
 permissions: {}
 
 jobs:
-  deploy:
+  gate:
     runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Synthetic pre-deployment gate
+        run: sleep 100
+  deploy:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     environment: ${{ inputs.environment }}
     steps:
       - name: Simulate deployment
         run: |
           echo 'Synthetic deployment started; no infrastructure will be changed.'
-          sleep 20
+          sleep 120
           echo 'Synthetic deployment finished.'
